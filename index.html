@@ -133,6 +133,7 @@ function loadImg(file) {
 }
 
 async function addFiles(list, files) {
+  files = Array.from(files);   // sao chép trước, vì FileList bị xóa khi reset input
   for (const f of files) if (f.type.startsWith('image/')) {
     try { state[list].push(await loadImg(f)); } catch (e) { alert(e.message); }
   }
