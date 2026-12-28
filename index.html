@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử đồ AI</title>
+<style>
+  :root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--text:#e8eaf0;--mut:#8b93a5;--acc:#ff3d6e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:16px}
+  .wrap{max-width:1100px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  p.sub{color:var(--mut);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input[type=text],input[type=password],textarea{background:#0f1115;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+  input[type=password],input[type=text]{flex:1;min-width:180px}
+  textarea{width:100%;min-height:70px;resize:vertical}
+  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  button.sec{background:#2a2f3a}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--mut);cursor:pointer}
+  .drop.over{border-color:var(--acc);color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .thumb{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000}
+  .thumb img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+  .thumb .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.7);padding:2px 8px;border-radius:6px;font-size:13px}
+  .res{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  .res .thumb img{aspect-ratio:auto;min-height:120px}
+  .cap{padding:6px 8px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .cap a{color:var(--acc);text-decoration:none}
+  .err{color:#ff8a8a;padding:12px;font-size:13px}
+  .wait{padding:40px 12px;text-align:center;color:var(--mut)}
+  #status{color:var(--mut);margin-left:6px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:700px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Thử đồ AI</h1>
+  <p class="sub">Thêm ảnh người mẫu + nhiều ảnh trang phục → bấm Thực thi để thay đồ cho người mẫu.</p>
+
+  <div class="card">
+    <h2>Cài đặt API</h2>
+    <div class="row">
+      <select id="prov" style="background:#0f1115;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px">
+        <option value="openai">OpenAI (ChatGPT)</option>
+        <option value="gemini">Google Gemini</option>
+      </select>
+      <input type="password" id="key" placeholder="API key">
+      <input type="text" id="model" value="gemini-2.5-flash-image" title="Tên model tạo ảnh">
+      <label style="color:var(--mut);font-size:13px">Chạy song song
+        <input type="number" id="conc" value="5" min="1" max="20" style="width:64px;background:#0f1115;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px">
+      </label>
+    </div>
+    <p class="sub" style="margin:8px 0 0;font-size:13px">Key chỉ lưu trong trình duyệt của bạn (localStorage), gửi thẳng tới Google.</p>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>1. Người mẫu</h2>
+      <div class="drop" data-t="models">Kéo thả / bấm để chọn ảnh người mẫu</div>
+      <div class="grid" id="models"></div>
+    </div>
+    <div class="card">
+      <h2>2. Trang phục (nhiều ảnh)</h2>
+      <div class="drop" data-t="outfits">Kéo thả / bấm để chọn ảnh trang phục</div>
+      <div class="grid" id="outfits"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Yêu cầu (có thể chỉnh)</h2>
+    <textarea id="prompt">Ảnh đầu tiên là người mẫu, ảnh thứ hai là trang phục. Hãy thay toàn bộ trang phục của người mẫu bằng trang phục trong ảnh thứ hai. Giữ nguyên khuôn mặt, kiểu tóc, dáng người, tư thế, phông nền và ánh sáng của ảnh người mẫu. Trang phục phải giống hệt về màu sắc, chất liệu, họa tiết và logo. Chỉ trả về một ảnh kết quả.</textarea>
+    <div class="row" style="margin-top:12px">
+      <button id="run">Thực thi</button>
+      <button id="clear" class="sec">Xóa tất cả</button>
+      <button id="dlall" class="sec" disabled>Tải tất cả kết quả</button>
+      <span id="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Kết quả</h2>
+    <div class="grid res" id="results"><span class="sub">Chưa có kết quả.</span></div>
+  </div>
+</div>
+
+<input type="file" id="file" accept="image/*" multiple hidden>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = {models: [], outfits: []};
+let target = null;
+
+// lưu key
+const DEF = {
+  openai: {model: 'gpt-image-1', ph: 'OpenAI API key (platform.openai.com/api-keys) - sk-...'},
+  gemini: {model: 'gemini-2.5-flash-image', ph: 'Gemini API key (aistudio.google.com/apikey)'}
+};
+const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch {} };
+function loadProv() {
+  const p = $('#prov').value;
+  $('#key').value = ls('k_' + p) || '';
+  $('#key').placeholder = DEF[p].ph;
+  $('#model').value = ls('m_' + p) || DEF[p].model;
+  ls('prov', p);
+}
+$('#prov').value = ls('prov') || 'openai';
+$('#prov').onchange = loadProv;
+loadProv();
+$('#key').onchange = () => ls('k_' + $('#prov').value, $('#key').value.trim());
+$('#model').onchange = () => ls('m_' + $('#prov').value, $('#model').value.trim());
+
+// thu nhỏ ảnh để giảm dung lượng gửi
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const M = 1280, k = Math.min(1, M / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.9);
+      URL.revokeObjectURL(url);
+      res({name: file.name, data, b64: data.split(',')[1]});
+    };
+    im.onerror = () => rej(new Error('Không đọc được ' + file.name));
+    im.src = url;
+  });
+}
+
+async function addFiles(list, files) {
+  for (const f of files) if (f.type.startsWith('image/')) {
+    try { state[list].push(await loadImg(f)); } catch (e) { alert(e.message); }
+  }
+  render(list);
+}
+
+function render(list) {
+  const box = $('#' + list);
+  box.innerHTML = '';
+  state[list].forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    d.innerHTML = `<img src="${it.data}" alt=""><span class="x" title="Xóa" style="cursor:pointer">✕</span>`;
+    d.querySelector('.x').onclick = () => { state[list].splice(i, 1); render(list); };
+    box.appendChild(d);
+  });
+}
+
+document.querySelectorAll('.drop').forEach(el => {
+  el.onclick = () => { target = el.dataset.t; $('#file').click(); };
+  el.ondragover = e => { e.preventDefault(); el.classList.add('over'); };
+  el.ondragleave = () => el.classList.remove('over');
+  el.ondrop = e => { e.preventDefault(); el.classList.remove('over'); addFiles(el.dataset.t, e.dataTransfer.files); };
+});
+$('#file').onchange = e => { addFiles(target, e.target.files); e.target.value = ''; };
+
+$('#clear').onclick = () => {
+  state.models = []; state.outfits = []; render('models'); render('outfits');
+  $('#results').innerHTML = '<span class="sub">Chưa có kết quả.</span>'; $('#status').textContent = '';
+};
+
+const toBlob = it => fetch(it.data).then(r => r.blob());
+
+async function tryOnOpenAI(model, outfit, key, modelName, prompt) {
+  let r, j;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const fd = new FormData();   // tạo lại mỗi lần thử
+    fd.append('model', modelName);
+    fd.append('prompt', prompt);
+    fd.append('n', '1');
+    fd.append('image[]', await toBlob(model), 'model.jpg');
+    fd.append('image[]', await toBlob(outfit), 'outfit.jpg');
+    r = await fetch('https://api.openai.com/v1/images/edits', {
+      method: 'POST', headers: {Authorization: 'Bearer ' + key}, body: fd
+    });
+    j = await r.json().catch(() => ({}));
+    if (r.ok || ![429, 500, 503].includes(r.status)) break;
+    await new Promise(s => setTimeout(s, 4000 * (attempt + 1) + Math.random() * 2000));
+  }
+  if (!r.ok) throw new Error(j.error?.message || ('HTTP ' + r.status));
+  const d = j.data?.[0];
+  if (d?.b64_json) return 'data:image/png;base64,' + d.b64_json;
+  if (d?.url) return d.url;
+  throw new Error('OpenAI không trả về ảnh');
+}
+
+async function tryOn(model, outfit, key, modelName, prompt) {
+  if ($('#prov').value === 'openai') return tryOnOpenAI(model, outfit, key, modelName, prompt);
+  const body = {
+    contents: [{parts: [
+      {text: prompt},
+      {inline_data: {mime_type: 'image/jpeg', data: model.b64}},
+      {inline_data: {mime_type: 'image/jpeg', data: outfit.b64}}
+    ]}],
+    generationConfig: {responseModalities: ['IMAGE', 'TEXT']}
+  };
+  let r, j;
+  for (let attempt = 0; attempt < 4; attempt++) {   // tự thử lại khi quá tải / giới hạn tốc độ
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+      body: JSON.stringify(body)
+    });
+    j = await r.json().catch(() => ({}));
+    if (r.ok || ![429, 500, 503].includes(r.status)) break;
+    await new Promise(s => setTimeout(s, 4000 * (attempt + 1) + Math.random() * 2000));
+  }
+  if (!r.ok) throw new Error(j.error?.message || ('HTTP ' + r.status));
+  const parts = j.candidates?.[0]?.content?.parts || [];
+  const img = parts.find(p => (p.inlineData || p.inline_data));
+  if (!img) {
+    const txt = parts.map(p => p.text).filter(Boolean).join(' ');
+    throw new Error(txt || j.promptFeedback?.blockReason || 'Model không trả về ảnh');
+  }
+  const d = img.inlineData || img.inline_data;
+  return `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`;
+}
+
+$('#run').onclick = async () => {
+  const key = $('#key').value.trim(), modelName = $('#model').value.trim();
+  if (!key) return alert('Nhập API key.');
+  if (!state.models.length) return alert('Thêm ít nhất 1 ảnh người mẫu.');
+  if (!state.outfits.length) return alert('Thêm ít nhất 1 ảnh trang phục.');
+  ls('k_' + $('#prov').value, key); ls('m_' + $('#prov').value, modelName);
+
+  const jobs = [];
+  state.models.forEach((m, mi) => state.outfits.forEach((o, oi) => jobs.push({m, o, mi, oi})));
+  const res = $('#results'); res.innerHTML = '';
+  const cells = jobs.map(j => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    d.innerHTML = `<div class="wait">Đang xử lý…</div><div class="cap"><span>Người mẫu ${j.mi + 1} + Đồ ${j.oi + 1}</span></div>`;
+    res.appendChild(d); return d;
+  });
+
+  $('#run').disabled = true; $('#dlall').disabled = true;
+  let done = 0, next = 0;
+  const upd = () => $('#status').textContent = `${done}/${jobs.length} xong`;
+  upd();
+  const prompt = $('#prompt').value;
+  async function worker() {
+    while (next < jobs.length) {
+      const i = next++, j = jobs[i], cell = cells[i];
+      try {
+        const url = await tryOn(j.m, j.o, key, modelName, prompt);
+        cell.querySelector('.wait').outerHTML = `<img src="${url}" alt="">`;
+        cell.querySelector('.cap').innerHTML += `<a href="${url}" download="ket-qua-${j.mi + 1}-${j.oi + 1}.png">Tải về</a>`;
+      } catch (e) {
+        const w = cell.querySelector('.wait'); w.className = 'err'; w.textContent = 'Lỗi: ' + e.message;
+      }
+      done++; upd();
+    }
+  }
+  const n = Math.max(1, Math.min(20, parseInt($('#conc').value) || 5));
+  await Promise.all(Array.from({length: Math.min(n, jobs.length)}, worker));
+  $('#run').disabled = false;
+  $('#dlall').disabled = !res.querySelector('a[download]');
+};
+
+$('#dlall').onclick = async () => {
+  for (const a of $('#results').querySelectorAll('a[download]')) {
+    a.click();
+    await new Promise(s => setTimeout(s, 400));
+  }
+};
+</script>
+</body>
+</html>
